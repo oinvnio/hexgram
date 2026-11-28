@@ -140,6 +140,14 @@
           <div class="check"><input type="checkbox" id="badge" checked><span>회차·HEX</span></div>
           <div class="check"><input type="checkbox" id="coverTitle" checked><span>표지 제목</span></div>
         </div>
+        <label>표지 제목 위치</label>
+        <div class="seg" id="tpos">
+          <button data-v="tl">왼쪽 위</button><button data-v="c">가운데</button><button data-v="bl" class="on">왼쪽 아래</button><button data-v="br">오른쪽 아래</button>
+        </div>
+        <label>제목 크기 <b id="tsizeVal"></b></label>
+        <input type="range" id="tsize" min="60" max="240" step="4" value="132">
+        <label>제목 들여쓰기 <b id="tindentVal"></b></label>
+        <input type="range" id="tindent" min="0" max="12" step="1" value="0">
         <label for="credit">원본 출처 (캡션에 들어가요)</label>
         <input type="text" id="credit" placeholder="예: 빈센트 반 고흐, 「별이 빛나는 밤」, 1889">
       </div>
@@ -262,21 +270,30 @@ function renderCover() {
   const levels = +$("levels").value;
   const ramp = makeRamp(state.hex, levels).map(rgbToHex);
 
-  // 1) 이미지를 4:5로 가운데 크롭해서 격자 크기로 축소 (축소하면서 평균색이 됨)
+  // 1) 이미지를 4:5로 가운데 크롭해서 1080×1350 원본 크기로 그리기
   const img = state.img;
-  const small = document.createElement("canvas");
-  small.width = cols; small.height = rows;
-  const sctx = small.getContext("2d");
-  sctx.imageSmoothingEnabled = true;
-  sctx.imageSmoothingQuality = "high";
+  const src = document.createElement("canvas");
+  src.width = W; src.height = H;
+  const srcx = src.getContext("2d", { willReadFrequently: true });
   const ir = img.width / img.height, tr = 4 / 5;
   let sw, sh, sx, sy;
   if (ir > tr) { sh = img.height; sw = sh * tr; sx = (img.width - sw) / 2; sy = 0; }
   else { sw = img.width; sh = sw / tr; sx = 0; sy = (img.height - sh) / 2; }
-  sctx.drawImage(img, sx, sy, sw, sh, 0, 0, cols, rows);
+  srcx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+
+  const badgeOn = $("badge").checked;
+  const title = $("title").value.trim();
+
+  // 3) 격자 크기로 축소 (축소하면서 칸마다 평균색이 됨)
+  const small = document.createElement("canvas");
+  small.width = cols; small.height = rows;
+  const sctx = small.getContext("2d", { willReadFrequently: true });
+  sctx.imageSmoothingEnabled = true;
+  sctx.imageSmoothingQuality = "high";
+  sctx.drawImage(src, 0, 0, cols, rows);
   const px = sctx.getImageData(0, 0, cols, rows).data;
 
-  // 2) 밝기 → 분위수로 단계 나누기 (어떤 사진이든 모든 단계가 고르게 쓰이도록)
+  // 4) 밝기 → 분위수로 단계 나누기 (어떤 사진이든 모든 단계가 고르게 쓰이도록)
   const L = new Float32Array(cols * rows);
   for (let i = 0; i < L.length; i++) {
     L[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
@@ -287,7 +304,7 @@ function renderCover() {
     th.push(sorted[Math.floor(sorted.length * k / levels)]);
   }
 
-  // 3) 칠하기
+  // 5) 칠하기
   const gap = $("gap").checked;
   ctx.fillStyle = ramp[0];
   ctx.fillRect(0, 0, W, H);
@@ -306,9 +323,13 @@ function renderCover() {
     }
   }
 
-  // 4) 제목 + 회차·HEX 배지 (왼쪽 아래에 쌓기)
-  let stackY = H - 54;
-  if ($("badge").checked) {
+  // 6) 제목: 이미지 격자를 잘게 나눈 칸에 맞춰 도트 글자로 찍기 (배경 없음, 대비색 + 1칸 테두리)
+  if (title && $("coverTitle").checked) {
+    paintCoverTitle(ctx, srcx, title, cell, badgeOn, ramp, pad);
+  }
+
+  // 7) 회차·HEX 배지 (도트 위에 선명하게)
+  if (badgeOn) {
     const label = "No." + pad3($("no").value) + "  " + state.hex;
     ctx.font = '34px "HexDot"';
     const tw = ctx.measureText(label).width;
@@ -317,33 +338,111 @@ function renderCover() {
     ctx.fillRect(bx, by, tw + 44, 64);
     ctx.fillStyle = ramp[0];
     ctx.textBaseline = "middle";
-    ctx.fillText(label, bx + 22, by + 34);
-    stackY = by - 14;
-  }
-  const title = $("title").value.trim();
-  if (title && $("coverTitle").checked) {
-    const tfs = 54, tlh = 74, padX = 30, padY = 26;
-    ctx.font = '700 ' + tfs + 'px "HexBatang", serif';
-    let tl = wrapLine(ctx, title, W - 108 - padX * 2);
-    if (tl.length > 3) { tl = tl.slice(0, 3); tl[2] = tl[2].replace(/.?$/, "…"); }
-    let bw = 0;
-    for (const l of tl) {
-      bw = Math.max(bw, ctx.measureText(l).width);
-    }
-    const bh = tl.length * tlh + padY * 2 - (tlh - tfs);
-    const bx = 54, by = stackY - bh;
-    ctx.fillStyle = ramp[ramp.length - 1];
-    ctx.fillRect(bx, by, bw + padX * 2, bh);
-    ctx.fillStyle = ramp[0];
     ctx.textAlign = "left";
-    ctx.textBaseline = "alphabetic";
-    let ty = by + padY + tfs * 0.86;
-    for (const l of tl) {
-      ctx.fillText(l, bx + padX, ty);
-      ty += tlh;
-    }
+    ctx.fillText(label, bx + 22, by + 34);
   }
   return cv;
+}
+
+// 표지 제목 배치 계산
+function titleLayout(c, title, cell, badgeOn) {
+  const pos = state.tpos;
+  const fs = +$("tsize").value;
+  const lh = Math.round(fs * 1.2);
+  const indent = +$("tindent").value * cell;
+  const m = Math.max(2, Math.round(60 / cell)) * cell;          // 바깥 여백을 칸에 맞춤
+  c.font = '700 ' + fs + 'px "HexBatang", serif';
+  let lines = wrapLine(c, title, W - m * 2 - indent);
+  if (lines.length > 4) { lines = lines.slice(0, 4); lines[3] = lines[3].replace(/.?$/, "…"); }
+  let bw = 0;
+  for (const l of lines) {
+    bw = Math.max(bw, c.measureText(l).width);
+  }
+  const bh = lines.length * lh;
+  const bottomGap = badgeOn ? 54 + 64 + cell : m;               // 배지와 안 겹치게
+  let x, y, align = "left";
+  if (pos === "tl") { x = m + indent; y = m; }
+  else if (pos === "c") { x = m + indent; y = Math.round((H - bh) / 2 / cell) * cell; }
+  else if (pos === "br") { x = W - m - indent; y = H - bottomGap - bh; align = "right"; }
+  else { x = m + indent; y = H - bottomGap - bh; }               // bl
+  return { lines, fs, lh, x, y, align, bx: align === "right" ? x - bw : x, bw, bh };
+}
+
+// 표지 제목을 도트 글자로 찍기
+function paintCoverTitle(ctx, srcx, title, cell, badgeOn, ramp, pad) {
+  const mask = document.createElement("canvas");
+  mask.width = W; mask.height = H;
+  const mx = mask.getContext("2d", { willReadFrequently: true });
+  const T = titleLayout(mx, title, cell, badgeOn);
+
+  // 한글이 읽히려면 글자 하나가 최소 14칸 정도 필요 → 이미지 칸을 d등분한 작은 칸 사용
+  let d = 1;
+  while (T.fs / (cell / d) < 14 && d < 6) {
+    d++;
+  }
+  const sub = cell / d;
+  const tc = Math.round(W / sub), trn = Math.round(H / sub);
+
+  mx.fillStyle = "#000"; mx.fillRect(0, 0, W, H);
+  mx.fillStyle = "#fff";
+  mx.textAlign = T.align;
+  mx.textBaseline = "alphabetic";
+  let ty = T.y + T.fs * 0.9;
+  for (const l of T.lines) {
+    mx.fillText(l, T.x, ty);
+    ty += T.lh;
+  }
+  const small = document.createElement("canvas");
+  small.width = tc; small.height = trn;
+  const sx = small.getContext("2d", { willReadFrequently: true });
+  sx.imageSmoothingEnabled = true;
+  sx.imageSmoothingQuality = "high";
+  sx.drawImage(mask, 0, 0, tc, trn);
+  const md = sx.getImageData(0, 0, tc, trn).data;
+  const on = new Uint8Array(tc * trn);
+  for (let i = 0; i < on.length; i++) {
+    on[i] = md[i * 4] > 80 ? 1 : 0;
+  }
+
+  // 제목 뒤 영역 밝기 → 어두우면 가장 밝은 색 글자 + 어두운 테두리, 반대도 마찬가지
+  const area = srcx.getImageData(Math.max(0, T.bx | 0), Math.max(0, T.y | 0), Math.max(1, Math.min(W, T.bw) | 0), Math.max(1, Math.min(H, T.bh) | 0)).data;
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < area.length; i += 16) {
+    sum += 0.299 * area[i] + 0.587 * area[i + 1] + 0.114 * area[i + 2];
+    cnt++;
+  }
+  const darkBg = (sum / cnt) < 128;
+  const fg = darkBg ? ramp[ramp.length - 1] : ramp[0];
+  const edge = darkBg ? ramp[0] : ramp[ramp.length - 1];
+  const p = pad / d;
+
+  const cellRect = (x, y) => {
+    const x0 = Math.round(x * sub), y0 = Math.round(y * sub);
+    const x1 = Math.round((x + 1) * sub), y1 = Math.round((y + 1) * sub);
+    ctx.fillRect(x0 + p / 2, y0 + p / 2, x1 - x0 - p, y1 - y0 - p);
+  };
+  // 테두리 (글자 칸 주변 1칸)
+  ctx.fillStyle = edge;
+  for (let y = 0; y < trn; y++) {
+    for (let x = 0; x < tc; x++) {
+      if (on[y * tc + x]) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && ny >= 0 && nx < tc && ny < trn && on[ny * tc + nx]) { near = true; break; }
+        }
+      }
+      if (near) cellRect(x, y);
+    }
+  }
+  // 글자
+  ctx.fillStyle = fg;
+  for (let y = 0; y < trn; y++) {
+    for (let x = 0; x < tc; x++) {
+      if (on[y * tc + x]) cellRect(x, y);
+    }
+  }
 }
 
 /* ---------- 글 슬라이드 ---------- */
@@ -732,6 +831,21 @@ $("breakBtn").addEventListener("pointerdown", (e) => e.preventDefault());
 $("breakBtn").onclick = insertBreak;
 $("perPara").addEventListener("change", () => { save("perPara", $("perPara").checked ? "1" : "0"); schedule(); });
 
+state.tpos = "bl";
+$("tpos").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  state.tpos = b.dataset.v;
+  save("tpos", state.tpos);
+  [...$("tpos").children].forEach(x => x.classList.toggle("on", x === b));
+  schedule();
+});
+function updateTitleVals() {
+  $("tsizeVal").textContent = $("tsize").value + "px";
+  $("tindentVal").textContent = $("tindent").value + "칸";
+}
+["tsize", "tindent"].forEach(id => $(id).addEventListener("input", () => { save(id, $(id).value); updateTitleVals(); schedule(); }));
+
 /* ---------- 시작 ---------- */
 (async function init() {
   $("grid").value = load("grid", "2");
@@ -740,6 +854,11 @@ $("perPara").addEventListener("change", () => { save("perPara", $("perPara").che
   $("badge").checked = load("badge", "1") === "1";
   $("coverTitle").checked = load("coverTitle", "1") === "1";
   $("perPara").checked = load("perPara", "0") === "1";
+  $("tsize").value = load("tsize", "132");
+  $("tindent").value = load("tindent", "0");
+  state.tpos = load("tpos", "bl");
+  [...$("tpos").children].forEach(x => x.classList.toggle("on", x.dataset.v === state.tpos));
+  updateTitleVals();
   $("fsize").value = load("fsize", "37");
   $("no").value = load("no", "1");
   $("tags").value = load("tags", $("tags").value);
