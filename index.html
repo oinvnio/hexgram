@@ -149,7 +149,12 @@
         <label for="title">제목 (선택)</label>
         <input type="text" id="title" placeholder="비워 두면 제목 없이 시작해요">
         <label for="text">본문</label>
-        <textarea id="text" placeholder="여기에 글을 붙여넣으세요.&#10;&#10;빈 줄로 문단을 나누고,&#10;특정 위치에서 장을 넘기고 싶으면 --- 를 한 줄에 쓰세요."></textarea>
+        <textarea id="text" placeholder="여기에 글을 붙여넣으세요.&#10;&#10;빈 줄로 문단을 나눠요.&#10;넘기고 싶은 곳에 커서를 두고 「여기서 다음 장」을 누르세요."></textarea>
+        <div class="row" style="margin-top: 8px">
+          <button type="button" id="breakBtn">여기서 다음 장</button>
+          <div class="check" style="margin-top: 0; justify-content: flex-end"><input type="checkbox" id="perPara"><span>문단마다 새 장</span></div>
+        </div>
+        <div class="hint">「여기서 다음 장」은 커서 위치에 <b>---</b> 줄을 넣어요. 이 줄은 캡션에는 안 들어가요.</div>
         <label>정렬</label>
         <div class="seg" id="align">
           <button data-v="left" class="on">왼쪽</button><button data-v="center">가운데</button>
@@ -157,7 +162,7 @@
         <label>글자 크기 <b id="fsizeVal"></b></label>
         <div class="stepper">
           <button type="button" id="fsDown">−</button>
-          <input type="range" id="fsize" min="30" max="64" step="1" value="44">
+          <input type="range" id="fsize" min="30" max="64" step="1" value="37">
           <button type="button" id="fsUp">+</button>
         </div>
       </div>
@@ -386,7 +391,10 @@ function layoutText() {
   m.font = fs + 'px "HexBatang", serif';
 
   const raw = $("text").value.replace(/\r/g, "");
-  const chunks = raw.split(/\n\s*-{3,}\s*\n|^\s*-{3,}\s*\n|\n\s*-{3,}\s*$/);
+  let chunks = raw.split(/\n\s*-{3,}\s*\n|^\s*-{3,}\s*\n|\n\s*-{3,}\s*$/);
+  if ($("perPara").checked) {
+    chunks = chunks.flatMap(c => c.split(/\n\s*\n/));
+  }
   const pages = [];
   const cap = () => (pages.length === 0 ? Math.max(1, perSlide - reserve) : perSlide);
   for (const chunk of chunks) {
@@ -707,6 +715,23 @@ function openZoom(cv) {
 }
 $("zoom").onclick = () => $("zoom").classList.remove("show");
 
+function insertBreak() {
+  const ta = $("text");
+  const pos = ta.selectionStart ?? ta.value.length;
+  const before = ta.value.slice(0, pos).replace(/\s+$/, "");
+  const after = ta.value.slice(pos).replace(/^\s+/, "");
+  ta.value = before + "\n---\n" + after;
+  const np = before.length + 5;
+  ta.focus();
+  ta.setSelectionRange(np, np);
+  ta.dispatchEvent(new Event("input"));
+  toast("여기서 다음 장으로 넘어가요");
+}
+// 버튼을 눌러도 글 입력칸의 커서 위치가 사라지지 않게
+$("breakBtn").addEventListener("pointerdown", (e) => e.preventDefault());
+$("breakBtn").onclick = insertBreak;
+$("perPara").addEventListener("change", () => { save("perPara", $("perPara").checked ? "1" : "0"); schedule(); });
+
 /* ---------- 시작 ---------- */
 (async function init() {
   $("grid").value = load("grid", "2");
@@ -714,7 +739,8 @@ $("zoom").onclick = () => $("zoom").classList.remove("show");
   $("gap").checked = load("gap", "0") === "1";
   $("badge").checked = load("badge", "1") === "1";
   $("coverTitle").checked = load("coverTitle", "1") === "1";
-  $("fsize").value = load("fsize", "44");
+  $("perPara").checked = load("perPara", "0") === "1";
+  $("fsize").value = load("fsize", "37");
   $("no").value = load("no", "1");
   $("tags").value = load("tags", $("tags").value);
   ["title", "text", "credit"].forEach(id => { $(id).value = load("draft." + id, ""); });
