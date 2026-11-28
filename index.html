@@ -10,8 +10,12 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=DotGothic16&family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
 <style>
+  /* 고운바탕: 한글 11,172자 전체를 앱에 포함 → 오프라인·폰에서도 깨지지 않음 */
+  @font-face { font-family: "HexBatang"; src: url("fonts/GowunBatang-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
+  @font-face { font-family: "HexBatang"; src: url("fonts/GowunBatang-Bold.woff2") format("woff2"); font-weight: 700; font-display: block; }
+  @font-face { font-family: "HexDot"; src: url("fonts/DotGothic16.woff2") format("woff2"); font-display: block; }
   :root {
     --bg: #f4f2ee; --panel: #fff; --ink: #1b1b1b; --sub: #6d6a64; --line: #e2ded6;
     --accent: #3a7f9c;
@@ -23,7 +27,7 @@
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Noto Sans KR", system-ui, sans-serif; }
   .wrap { max-width: 1100px; margin: 0 auto; padding: 10px 10px 40px; }
   header { display: flex; align-items: baseline; gap: 8px; margin: 2px 4px 8px; }
-  h1 { font: 18px "DotGothic16", monospace; margin: 0; letter-spacing: .02em; }
+  h1 { font: 18px "HexDot", monospace; margin: 0; letter-spacing: .02em; }
   header span { color: var(--sub); font-size: 12px; }
   @media (max-width: 480px) { header span { display: none; } }
 
@@ -55,7 +59,7 @@
     width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px;
     background: transparent; color: var(--ink); font: inherit;
   }
-  textarea { min-height: 150px; resize: vertical; font-family: "Gowun Batang", serif; font-size: 16px; line-height: 1.7; }
+  textarea { min-height: 150px; resize: vertical; font-family: "HexBatang", serif; font-size: 16px; line-height: 1.7; }
   .hint { font-size: 12px; color: var(--sub); margin-top: 6px; }
   .row { display: flex; gap: 8px; align-items: center; }
   .row > * { flex: 1; }
@@ -67,7 +71,7 @@
   button:disabled { opacity: .45; cursor: default; }
   .hexbox { display: flex; gap: 10px; align-items: center; }
   .swatch { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); flex: none; }
-  .hexbox input { font-family: "DotGothic16", monospace; font-size: 18px; text-transform: uppercase; }
+  .hexbox input { font-family: "HexDot", monospace; font-size: 18px; text-transform: uppercase; }
   .ramp { display: flex; height: 10px; border-radius: 4px; overflow: hidden; margin-top: 8px; }
   .ramp div { flex: 1; }
   .drop {
@@ -301,7 +305,7 @@ function renderCover() {
   let stackY = H - 54;
   if ($("badge").checked) {
     const label = "No." + pad3($("no").value) + "  " + state.hex;
-    ctx.font = '34px "DotGothic16"';
+    ctx.font = '34px "HexDot"';
     const tw = ctx.measureText(label).width;
     const bx = 54, by = H - 54 - 64;
     ctx.fillStyle = ramp[ramp.length - 1];
@@ -314,7 +318,7 @@ function renderCover() {
   const title = $("title").value.trim();
   if (title && $("coverTitle").checked) {
     const tfs = 54, tlh = 74, padX = 30, padY = 26;
-    ctx.font = '700 ' + tfs + 'px "Gowun Batang"';
+    ctx.font = '700 ' + tfs + 'px "HexBatang", serif';
     let tl = wrapLine(ctx, title, W - 108 - padX * 2);
     if (tl.length > 3) { tl = tl.slice(0, 3); tl[2] = tl[2].replace(/.?$/, "…"); }
     let bw = 0;
@@ -375,11 +379,11 @@ function layoutText() {
   const title = $("title").value.trim();
   const tfs = Math.round(fs * 1.15);
   const titleLH = Math.round(tfs * 1.5);
-  m.font = '700 ' + tfs + 'px "Gowun Batang"';
+  m.font = '700 ' + tfs + 'px "HexBatang", serif';
   const titleLines = title ? wrapLine(m, title, maxW) : [];
   const titleBlock = titleLines.length ? titleLines.length * titleLH + Math.round(lh * 0.6) : 0;
   const reserve = Math.ceil(titleBlock / lh);
-  m.font = fs + 'px "Gowun Batang"';
+  m.font = fs + 'px "HexBatang", serif';
 
   const raw = $("text").value.replace(/\r/g, "");
   const chunks = raw.split(/\n\s*-{3,}\s*\n|^\s*-{3,}\s*\n|\n\s*-{3,}\s*$/);
@@ -427,7 +431,7 @@ function renderTextSlide(lines, idx, total, L) {
 
   // 머리말
   ctx.fillStyle = col.sub;
-  ctx.font = '30px "DotGothic16"';
+  ctx.font = '30px "HexDot"';
   ctx.textBaseline = "alphabetic";
   ctx.textAlign = "left";
   ctx.fillText("No." + pad3($("no").value), L.marginX, 120);
@@ -447,7 +451,7 @@ function renderTextSlide(lines, idx, total, L) {
 
   if (titleH) {
     ctx.fillStyle = col.main;
-    ctx.font = '700 ' + L.tfs + 'px "Gowun Batang"';
+    ctx.font = '700 ' + L.tfs + 'px "HexBatang", serif';
     let ty = y + L.tfs;
     for (const tl of L.titleLines) {
       ctx.fillText(tl, x, ty);
@@ -457,7 +461,7 @@ function renderTextSlide(lines, idx, total, L) {
   }
   y += L.fs;
   ctx.fillStyle = col.main;
-  ctx.font = L.fs + 'px "Gowun Batang"';
+  ctx.font = L.fs + 'px "HexBatang", serif';
   for (const ln of blockLines) {
     ctx.fillText(ln, x, y);
     y += L.lh;
@@ -471,7 +475,7 @@ function renderTextSlide(lines, idx, total, L) {
     ctx.fillRect(L.marginX + i * sq, H - 120 - sq + 6, sq, sq);
   }
   ctx.fillStyle = col.sub;
-  ctx.font = '28px "DotGothic16"';
+  ctx.font = '28px "HexDot"';
   ctx.textAlign = "right";
   ctx.fillText((idx + 1) + " / " + total, W - L.marginX, H - 114);
   return cv;
@@ -513,7 +517,14 @@ function renderAll() {
 let timer = null;
 function schedule() {
   clearTimeout(timer);
-  timer = setTimeout(renderAll, 120);
+  timer = setTimeout(() => {
+    // 폰트가 아직 준비 안 됐으면 기다렸다가 그린다
+    document.fonts.ready.then(renderAll);
+  }, 120);
+}
+// 폰트가 늦게 도착해도 다시 그리기
+if (document.fonts && document.fonts.addEventListener) {
+  document.fonts.addEventListener("loadingdone", () => schedule());
 }
 
 /* ---------- 캡션 ---------- */
@@ -713,9 +724,9 @@ $("zoom").onclick = () => $("zoom").classList.remove("show");
   updateValues();
   try {
     await Promise.all([
-      document.fonts.load('44px "Gowun Batang"'),
-      document.fonts.load('700 44px "Gowun Batang"'),
-      document.fonts.load('30px "DotGothic16"')
+      document.fonts.load('44px "HexBatang"', "가나다 abc"),
+      document.fonts.load('700 44px "HexBatang"', "가나다 abc"),
+      document.fonts.load('30px "HexDot"', "No.0 #ABC")
     ]);
   } catch (e) {}
   setHex(load("hex", randomHex()));
