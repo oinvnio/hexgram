@@ -107,12 +107,13 @@
   .zoom.show { display: flex; }
   .zoom img { max-width: 94vw; max-height: 90dvh; border-radius: 6px; }
   .wrap[data-mode=dict] .onlyDot, .wrap[data-mode=dot] .onlyDict { display: none; }
-  .wrap[data-mode=dict] .slide canvas { aspect-ratio: 3 / 4; }
   .short { min-height: 0; font-size: 14px; line-height: 1.5; }
   summary { font-size: 12px; font-weight: 600; color: var(--sub); cursor: pointer; }
   details[open] summary { margin-bottom: 8px; }
   .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
   .presets button { border: 0; border-radius: 6px; padding: 14px 8px 8px; font-size: 12px; font-weight: 400; text-align: left; }
+  label { align-items: center; }
+  .def { border: 0; background: none; padding: 6px 4px; font-size: 12px; font-weight: 400; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; }
   .warn { color: #b3261e; font-size: 12px; margin-top: 6px; }
   @media (prefers-color-scheme: dark) { .warn { color: #ffb4ab; } }
   .count { font-size: 12px; color: var(--sub); text-align: right; margin-top: 4px; }
@@ -190,7 +191,15 @@
         <div class="seg" id="align">
           <button data-v="left" class="on">왼쪽</button><button data-v="center">가운데</button>
         </div>
-        <label>글자 크기 <b id="fsizeVal"></b></label>
+        <div class="onlyDict">
+          <label for="nsize" style="margin-top: 10px"><span>색 이름 크기 <button type="button" class="def" id="nsDef"></button></span><b id="nsizeVal"></b></label>
+          <div class="stepper">
+            <button type="button" id="nsDown" aria-label="색 이름 작게">−</button>
+            <input type="range" id="nsize" min="36" max="120" step="1" value="58">
+            <button type="button" id="nsUp" aria-label="색 이름 크게">+</button>
+          </div>
+        </div>
+        <label for="fsize"><span>본문 글자 크기 <button type="button" class="def" id="fsDef"></button></span><b id="fsizeVal"></b></label>
         <div class="stepper">
           <button type="button" id="fsDown">−</button>
           <input type="range" id="fsize" min="30" max="64" step="1" value="37">
@@ -556,8 +565,8 @@ function renderTextSlide(lines, idx, total, L) {
 }
 
 /* ---------- 색 사전: 질문 → 이름 + 글 → 이어지는 글 → 댓글 멘트 ---------- */
-const DH = 1440, DM = 96;                       // 3:4, 좌우 여백
-const D_TOP = 230, D_BOTTOM = 1170;             // 본문이 들어가는 영역
+const DH = H, DM = 96;                          // 4:5 (1080x1350), 좌우 여백
+const D_TOP = 220, D_BOTTOM = 1090;             // 본문이 들어가는 영역
 const DEFAULTS = {
   qText: "이 색, 당신이라면\n뭐라고 부를 건가요?",
   leadText: "저는 이렇게\n부르기로 했어요.",
@@ -635,8 +644,8 @@ function drawLines(ctx, lines, x, y, lh) {
 function renderQuestion() {
   const p = dictPaper(state.hex), { cv, ctx } = dictCanvas(p.paper);
   ctx.fillStyle = state.hex;
-  ctx.fillRect(DM, 396, W - DM * 2, 804);
-  if (p.faint) { ctx.strokeStyle = p.text; ctx.lineWidth = 2; ctx.strokeRect(DM, 396, W - DM * 2, 804); }
+  ctx.fillRect(DM, 380, W - DM * 2, 730);
+  if (p.faint) { ctx.strokeStyle = p.text; ctx.lineWidth = 2; ctx.strokeRect(DM, 380, W - DM * 2, 730); }
   ctx.fillStyle = p.text;
   ctx.font = batang(400, 64);
   const q = $("qText").value.split("\n").flatMap(l => wrapLine(ctx, l, W - DM * 2)).slice(0, 2);
@@ -648,16 +657,17 @@ function renderQuestion() {
 function layoutDict() {
   const fs = +$("fsize").value, lh = Math.round(fs * 1.8);
   const m = document.createElement("canvas").getContext("2d");
-  m.font = batang(700, 58);
+  const ns = +$("nsize").value, nlh = Math.round(ns * 1.4);
+  m.font = batang(700, ns);
   const name = $("title").value.trim();
   const nameLines = name ? wrapLine(m, name, W - DM * 2).slice(0, 2) : [];
-  const nameH = nameLines.length ? 58 + (nameLines.length - 1) * 82 + 46 : 0;
+  const nameH = nameLines.length ? ns + (nameLines.length - 1) * nlh + Math.round(fs * 1.15) : 0;
   m.font = batang(400, fs);
   const full = Math.floor((D_BOTTOM - D_TOP) / lh);
   const first = Math.max(1, Math.floor((D_BOTTOM - D_TOP - 70 - nameH) / lh));
   const pages = paginate(m, (t) => wrapTidy(m, t, W - DM * 2), full, (i) => (i === 0 ? first : full));
   if (!pages.length && name) pages.push([]);
-  return { pages, fs, lh, nameLines, nameH };
+  return { pages, fs, lh, ns, nlh, nameLines, nameH };
 }
 function renderDictPage(lines, idx, total, L) {
   const { cv, ctx } = dictCanvas(state.hex), ink = dictInk(state.hex), last = idx === total - 1;
@@ -682,8 +692,8 @@ function renderDictPage(lines, idx, total, L) {
   let y = top + Math.max(0, (D_BOTTOM - top - blockH) / 2);
   ctx.textAlign = align;
   if (head) {
-    ctx.font = batang(700, 58);
-    drawLines(ctx, L.nameLines, x, y + 50, 82);
+    ctx.font = batang(700, L.ns);
+    drawLines(ctx, L.nameLines, x, y + Math.round(L.ns * 0.86), L.nlh);
     y += head;
   }
   ctx.font = batang(400, L.fs);
@@ -933,15 +943,29 @@ function updateGridLabel() {
 
 function updateValues() {
   $("fsizeVal").textContent = $("fsize").value + "px";
+  $("nsDef").textContent = "기본 " + NAME_DEF + "px";
+  $("fsDef").textContent = "기본 " + MODE_DEF[state.mode].fsize + "px";
+  $("nsizeVal").textContent = $("nsize").value + "px";
   $("levelsVal").textContent = $("levels").value + "단계";
 }
-function stepFont(d) {
-  const r = $("fsize");
+function stepFont(d, id = "fsize") {
+  const r = $(id);
   r.value = Math.min(+r.max, Math.max(+r.min, +r.value + d));
   r.dispatchEvent(new Event("input"));
 }
 $("fsDown").onclick = () => stepFont(-1);
 $("fsUp").onclick = () => stepFont(1);
+// 「기본 00px」를 누르면 기본값으로 되돌린다
+function resetSize(id, v) {
+  $(id).value = v;
+  $(id).dispatchEvent(new Event("input"));
+  toast("기본 크기로 되돌렸어요");
+}
+$("nsDef").onclick = (e) => { e.preventDefault(); resetSize("nsize", NAME_DEF); };
+$("fsDef").onclick = (e) => { e.preventDefault(); resetSize("fsize", MODE_DEF[state.mode].fsize); };
+$("nsDown").onclick = () => stepFont(-1, "nsize");
+$("nsUp").onclick = () => stepFont(1, "nsize");
+$("nsize").addEventListener("input", () => { save("dict.nsize", $("nsize").value); updateValues(); schedule(); });
 $("fsize").addEventListener("input", updateValues);
 $("levels").addEventListener("input", updateValues);
 
@@ -985,6 +1009,7 @@ function updateIndentVal() {
 
 /* ---------- 모드: 색 사전 / 도트 표지 ---------- */
 // 글자 크기와 해시태그는 모드마다 따로 기억한다
+const NAME_DEF = "58";                          // 색 이름 기본 크기
 const MODE_DEF = { dict: { fsize: "40", tags: "#글스타그램 #색사전 #짧은글 #에세이 #휴톤" }, dot: { fsize: "37", tags: "#글스타그램 #글 #짧은글 #오늘의색 #랜덤컬러" } };
 function modeKey(k) { return state.mode === "dict" ? "dict." + k : k; }
 function applyMode(mode) {
@@ -1040,6 +1065,7 @@ $("presets").addEventListener("click", (e) => {
   updateGridLabel();
   Object.keys(DEFAULTS).forEach(id => { $(id).value = load("dict." + id, DEFAULTS[id]); });
   $("presets").innerHTML = PRESETS.map((p, i) => '<button type="button" data-i="' + i + '" style="background:' + p[0] + ";color:" + dictInk(p[0]) + '">' + p[1] + "</button>").join("");
+  $("nsize").value = load("dict.nsize", NAME_DEF);
   applyMode(load("mode", "dict"));
   try {
     await Promise.all([
